@@ -8,6 +8,9 @@ Build-Depends:
  pybuild-plugin-pyproject,
  python3-all,
  python3-setuptools,
+ python3-pyside6.qtcore,
+ python3-pyside6.qtgui,
+ python3-pyside6.qtwidgets,
  desktop-file-utils
 Standards-Version: 4.7.0
 Rules-Requires-Root: no

@@ -8,13 +8,9 @@ import shutil
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QApplication
-
 from . import APP_ID, APP_NAME, ORG_NAME, __version__
 from .checks import run_environment_checks
 from .logging_setup import configure_logging
-from .ui import LauncherWindow, PreflightDialog, load_app_icon
 
 
 def install_user_desktop_entry(
@@ -92,6 +88,11 @@ def main(argv: list[str] | None = None) -> int:
 
     logger, log_file = configure_logging()
     logger.info("%s v%s başlatılıyor (log: %s)", APP_NAME, __version__, log_file)
+
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
+
+    from .ui import LauncherWindow, PreflightDialog, load_app_icon
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_ID)

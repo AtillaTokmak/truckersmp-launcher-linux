@@ -8,7 +8,7 @@ arch=('any')
 url="https://github.com/AtillaTokmak/truckersmp-launcher-linux"
 license=('MIT')
 depends=('python' 'pyside6' 'hicolor-icon-theme')
-makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel' 'desktop-file-utils')
 optdepends=(
     'pipx: truckersmp-cli kurulumu icin onerilen yontem'
     'python-pip: izole venv icinde truckersmp-cli kurulumu icin'
@@ -24,6 +24,7 @@ build() {
 
 check() {
     cd "${srcdir}/${pkgname}-${pkgver}"
+    desktop-file-validate data/truckersmp-launcher.desktop
     PYTHONPATH=src python -m unittest discover -s tests -v
 }
 

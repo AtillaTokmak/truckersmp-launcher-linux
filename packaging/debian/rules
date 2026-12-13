@@ -1,5 +1,7 @@
 #!/usr/bin/make -f
 export PYBUILD_NAME=truckersmp-launcher
+export PYBUILD_TEST_CUSTOM=1
+export PYBUILD_TEST_ARGS=PYTHONPATH={build_dir} {interpreter} -m unittest discover -s tests -v
 
 %:
 	dh $@ --buildsystem=pybuild
@@ -10,3 +12,5 @@ override_dh_auto_install:
 		debian/truckersmp-launcher/usr/share/applications/truckersmp-launcher.desktop
 	install -Dpm 0644 data/icons/hicolor/scalable/apps/truckersmp-launcher.svg \
 		debian/truckersmp-launcher/usr/share/icons/hicolor/scalable/apps/truckersmp-launcher.svg
+	desktop-file-validate debian/truckersmp-launcher/usr/share/applications/truckersmp-launcher.desktop
+

@@ -28,22 +28,22 @@ Kaldırmak için:
 sudo dnf remove truckersmp-launcher
 ```
 
-### Debian 13 (Trixie) / Ubuntu 26.04+ (DEB — **test edilmedi**)
-> **Uyarı:** DEB paketi bu makinede canlı build ve kurulum ile **test edilmedi**.
+### Debian 13 (Trixie) / Ubuntu 26.04+ (DEB — Debian 13 Distrobox'ta derlendi, kuruldu ve doğrulandı)
+> **Not:** Debian 13 (`trixie`) üzerinde Distrobox içinde `.deb` derleme, kurulum, `truckersmp-launcher --version` ve PySide6 offscreen açılış testi doğrulandı. **Ubuntu** üzerinde canlı test edilmedi.
 > Debian 13 (Trixie) ve Ubuntu 26.04+ depolarında PySide6 parçalı paketler halindedir: `python3-pyside6.qtcore`, `python3-pyside6.qtgui`, `python3-pyside6.qtwidgets`.
 > **Ubuntu 24.04 LTS (`noble`)** resmi depolarında `python3-pyside6.*` bulunmadığından Ubuntu 24.04 için aşağıdaki `pipx` yöntemi önerilir.
 
 ```bash
-cp -r packaging/debian debian
-dpkg-buildpackage -us -uc -b
+./packaging/build-deb.sh
+sudo apt install ./build/deb/truckersmp-launcher_0.1.0-1_all.deb
 ```
 
-### Arch Linux (PKGBUILD / AUR — **test edilmedi**)
-> **Uyarı:** Arch `PKGBUILD` dosyası ([packaging/arch/PKGBUILD](packaging/arch/PKGBUILD)) Arch Linux üzerinde canlı build ve kurulum ile **test edilmedi**.
+### Arch Linux (PKGBUILD / AUR — Arch Distrobox'ta derlendi, kuruldu ve doğrulandı)
+> **Not:** Arch Linux üzerinde Distrobox içinde `.pkg.tar.zst` derleme (`makepkg`), kurulum (`pacman -U`), `truckersmp-launcher --version` ve PySide6 offscreen açılış testi doğrulandı. Canlı masaüstü/oyun açılışı Arch üzerinde test edilmedi.
 
 ```bash
-# Kaynak tar.gz oluşturduktan sonra packaging/arch/ içinde:
-makepkg -si
+./packaging/build-arch.sh
+sudo pacman -U ./build/arch/truckersmp-launcher-0.1.0-1-any.pkg.tar.zst
 ```
 
 ### Tüm Dağıtımlar (`pipx`)
@@ -54,12 +54,12 @@ truckersmp-launcher --install-desktop
 
 ---
 
-## Test Edilmemiş Özellikler ve Paketler
-Aşağıdaki öğeler bu Fedora 45 KDE + native RPM Steam ortamında canlı çalıştırılarak **test edilmedi**:
+## Test Edilmemiş Özellikler ve Ortamlar
+Aşağıdaki öğeler canlı çalıştırılarak **test edilmedi**:
 - **Wine modu (`-w`)** ve Windows Steam akışı
 - **Flatpak Steam (`-f`)**
-- **Debian / Ubuntu `.deb` paketi** (build ve kurulum)
-- **Arch Linux `PKGBUILD`** (build ve kurulum)
+- **Ubuntu 24.04 / 26.04** native ortamında canlı kurulum/çalıştırma
+- **Debian / Arch** üzerinde canlı masaüstü/oyun başlatma (yalnızca Distrobox içinde build, kurulum, offscreen Qt açılışı ve kaldırma doğrulandı)
 - **SteamCMD ile ayrı klasörde gerçek oyun `update`/`downgrade` indirmesi**
 - **American Truck Simulator (`ats` / `atsmp`)** canlı başlatma (bu makinede ATS kurulu değil)
 
