@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "truckersmp-launcher"
+version = "0.1.0"
+description = "Linux (Fedora KDE) icin truckersmp-cli tabanli PySide6 baslatici arayuzu"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6",
+]
+
+[project.scripts]
+truckersmp-launcher = "truckersmp_launcher.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+truckersmp_launcher = ["assets/*.svg"]

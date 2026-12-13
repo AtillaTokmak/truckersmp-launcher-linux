@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=TruckersMP Launcher
+GenericName=TruckersMP Başlatıcı
+Comment=Linux (native Steam + Proton) için TruckersMP başlatıcı arayüzü
+Exec=truckersmp-launcher
+Icon=truckersmp-launcher
+Terminal=false
+Categories=Game;
+Keywords=ETS2;ATS;TruckersMP;Steam;Proton;
+StartupNotify=true
+StartupWMClass=truckersmp-launcher

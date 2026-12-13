@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3a5f"/>
+      <stop offset="100%" stop-color="#0f1d30"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e53935"/>
+      <stop offset="100%" stop-color="#ff7043"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="24" fill="url(#bg)"/>
+  <!-- Road perspective -->
+  <path d="M28 112 L52 68 L76 68 L100 112 Z" fill="#263238"/>
+  <rect x="61.5" y="74" width="5" height="10" rx="2" fill="#ffd54f"/>
+  <rect x="61" y="90" width="6" height="14" rx="2" fill="#ffd54f"/>
+  <!-- Stylized truck cab -->
+  <rect x="34" y="28" width="60" height="38" rx="8" fill="#eceff1"/>
+  <rect x="40" y="34" width="48" height="16" rx="4" fill="#37474f"/>
+  <rect x="42" y="54" width="44" height="6" rx="3" fill="url(#accent)"/>
+  <!-- Headlights -->
+  <circle cx="44" cy="60" r="3.5" fill="#fff59d"/>
+  <circle cx="84" cy="60" r="3.5" fill="#fff59d"/>
+  <!-- Side mirrors -->
+  <rect x="26" y="38" width="6" height="14" rx="2" fill="#cfd8dc"/>
+  <rect x="96" y="38" width="6" height="14" rx="2" fill="#cfd8dc"/>
+</svg>
