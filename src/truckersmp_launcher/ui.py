@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QSettings, QUrl, Signal
+from PySide6.QtCore import QObject, QProcess, QSettings, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
     QComboBox,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -43,6 +44,8 @@ from .steam import (
     game_log_locations,
     is_path_in_steam_library,
 )
+from .updates import UpdateSnapshot, is_version_newer, suggested_temporary_branch
+from .updates_ui import UpdateCheckWorker, UpdatesTab
 
 
 def load_app_icon() -> QIcon:
@@ -363,6 +366,13 @@ class LauncherWindow(QWidget):
         self.advanced_tab.config_changed.connect(self._on_advanced_changed)
         self.tabs.addTab(self.advanced_tab, "Gelişmiş")
 
+        self.updates_tab = UpdatesTab(self.logger, parent=self)
+        self.updates_tab.check_requested.connect(self.start_background_update_check)
+        self.updates_tab.notice_changed.connect(self._on_update_notice_changed)
+        self._updates_tab_index = self.tabs.addTab(self.updates_tab, "Güncellemeler")
+        self._update_worker: UpdateCheckWorker | None = None
+        self._latest_snapshot: UpdateSnapshot | None = None
+
         self._log_bridge.message_emitted.connect(self.log_view.appendPlainText)
 
         self.proc = self._make_process("Başlatıcı kapandı")
@@ -371,6 +381,8 @@ class LauncherWindow(QWidget):
         self.proc.finished.connect(lambda: self.start_btn.setEnabled(True))
 
         self.refresh_environment()
+        # Acilista arayuzu dondurmadan arka planda guncelleme kontrolu baslat
+        QTimer.singleShot(250, self.start_background_update_check)
 
     def _build_main_tab(self) -> None:
         tab = QWidget()
@@ -542,8 +554,53 @@ class LauncherWindow(QWidget):
         return edit, wrapper
 
     def closeEvent(self, event) -> None:
+        if self._update_worker is not None and self._update_worker.isRunning():
+            self._update_worker.quit()
+            self._update_worker.wait(1000)
         self.logger.removeHandler(self._log_handler)
         super().closeEvent(event)
+
+    def start_background_update_check(self) -> None:
+        """Arka planda surum kontrolu baslatir; arayuzu dondurmez, internet yoksa sessizce gecer."""
+        if self._update_worker is not None and self._update_worker.isRunning():
+            return
+        libs = self.report.libraries
+        ets2_dir, _ = self.config.resolve_game_dir("ets2", libraries=libs)
+        ats_dir, _ = self.config.resolve_game_dir("ats", libraries=libs)
+        self.updates_tab.set_checking()
+        worker = UpdateCheckWorker(
+            ets2_dir=ets2_dir,
+            ats_dir=ats_dir,
+            cli_path=self.report.cli_path,
+            parent=self,
+        )
+        worker.finished_snapshot.connect(self._on_update_check_finished)
+        self._update_worker = worker
+        worker.start()
+
+    def _on_update_check_finished(self, snapshot: UpdateSnapshot) -> None:
+        self._latest_snapshot = snapshot
+        self.updates_tab.apply_snapshot(snapshot)
+        if not snapshot.online:
+            return
+        if snapshot.cli_update_available:
+            self.logger.info(
+                "Yeni truckersmp-cli sürümü mevcut: %s -> %s (Güncellemeler sekmesinden onaylayarak kurabilirsin).",
+                snapshot.installed_cli_version,
+                snapshot.latest_cli_version,
+            )
+        if snapshot.launcher_update_available and snapshot.latest_launcher:
+            self.logger.info(
+                "Yeni TruckersMP Launcher sürümü mevcut: v%s -> v%s (Güncellemeler sekmesine bak).",
+                snapshot.launcher_version,
+                snapshot.latest_launcher.version,
+            )
+
+    def _on_update_notice_changed(self, has_notice: bool) -> None:
+        self.tabs.setTabText(
+            self._updates_tab_index,
+            "Güncellemeler (!)" if has_notice else "Güncellemeler",
+        )
 
     def refresh_environment(self) -> None:
         """Steam kutuphanelerini tarar, Ana Ekran ve Ayarlar alanlarini gunceller."""
@@ -613,6 +670,19 @@ class LauncherWindow(QWidget):
             self.advanced_tab.sync_from_config(
                 self.config,
                 proton_in_steam_library=in_steam,
+                cli_path=self.report.cli_path,
+            )
+
+            sel_key = self.config.selected_game_key()
+            sel_game_dir, _ = self.config.resolve_game_dir(sel_key, libraries=libs)
+            sel_prefix_dir, _ = self.config.resolve_prefix_dir(sel_key, sel_game_dir)
+            self.updates_tab.sync_context(
+                config=self.config,
+                libraries=libs,
+                game_dir=sel_game_dir,
+                prefix_dir=sel_prefix_dir,
+                proton_dir=resolved_proton,
+                runtime_dir=rt_path,
                 cli_path=self.report.cli_path,
             )
         finally:
@@ -792,6 +862,39 @@ class LauncherWindow(QWidget):
                 game_dir or "yol yok",
             )
             return
+
+        # KURAL: Oyun surumu TruckersMP'nin desteklediginden yeniyse baslatmadan once uyar
+        if action == "start" and self.config.multiplayer and self._latest_snapshot and self._latest_snapshot.truckersmp:
+            installed_ver = (
+                self._latest_snapshot.installed_ets2_version
+                if game_key == "ets2"
+                else self._latest_snapshot.installed_ats_version
+            )
+            supported_ver = (
+                self._latest_snapshot.truckersmp.ets2_supported
+                if game_key == "ets2"
+                else self._latest_snapshot.truckersmp.ats_supported
+            )
+            if is_version_newer(installed_ver, supported_ver):
+                branch = suggested_temporary_branch(supported_ver) or "temporary_X_Y"
+                reply = QMessageBox.warning(
+                    self,
+                    "Oyun Sürümü Uyumsuzluğu",
+                    f"Kurulu {game_name} sürümü ({installed_ver}), TruckersMP'nin şu an desteklediği "
+                    f"sürümden ({supported_ver}) daha yeni.\n\n"
+                    f"Çok oyunculu açılmayabilir. Steam → Kütüphane → {game_name} → Özellikler → "
+                    f"Betalar bölümünden '{branch}' dalına düşürmen önerilir.\n\n"
+                    "Yine de başlatmak istiyor musun?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Cancel,
+                )
+                if reply != QMessageBox.StandardButton.Yes:
+                    self.logger.warning(
+                        "Başlatma kullanıcı tarafından iptal edildi (kurulu %s > desteklenen %s).",
+                        installed_ver,
+                        supported_ver,
+                    )
+                    return
 
         prefix_dir, _ = self.config.resolve_prefix_dir(game_key, game_dir)
         if prefix_dir is None:
