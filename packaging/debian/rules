@@ -1,0 +1,12 @@
+#!/usr/bin/make -f
+export PYBUILD_NAME=truckersmp-launcher
+
+%:
+	dh $@ --buildsystem=pybuild
+
+override_dh_auto_install:
+	dh_auto_install
+	install -Dpm 0644 data/truckersmp-launcher.desktop \
+		debian/truckersmp-launcher/usr/share/applications/truckersmp-launcher.desktop
+	install -Dpm 0644 data/icons/hicolor/scalable/apps/truckersmp-launcher.svg \
+		debian/truckersmp-launcher/usr/share/icons/hicolor/scalable/apps/truckersmp-launcher.svg

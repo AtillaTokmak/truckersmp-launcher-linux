@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import os
+import shutil
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
@@ -12,6 +15,48 @@ from . import APP_ID, APP_NAME, ORG_NAME, __version__
 from .checks import run_environment_checks
 from .logging_setup import configure_logging
 from .ui import LauncherWindow, PreflightDialog, load_app_icon
+
+
+def install_user_desktop_entry(
+    home: Path | None = None,
+    exec_command: str | None = None,
+) -> tuple[Path, Path]:
+    """
+    pipx veya paket disi kurulumlar icin kullanici seviyesinde .desktop ve SVG ikon kurar.
+    (desktop_path, icon_path) dondurur.
+    """
+    xdg_data = os.environ.get("XDG_DATA_HOME") if home is None else None
+    data_root = Path(xdg_data) if xdg_data else ((home or Path.home()) / ".local" / "share")
+
+    icon_dest = data_root / "icons" / "hicolor" / "scalable" / "apps" / f"{APP_ID}.svg"
+    icon_dest.parent.mkdir(parents=True, exist_ok=True)
+    bundled_svg = Path(__file__).resolve().parent / "assets" / f"{APP_ID}.svg"
+    if bundled_svg.is_file():
+        shutil.copy2(bundled_svg, icon_dest)
+
+    if exec_command is None:
+        found_bin = shutil.which(APP_ID)
+        exec_command = found_bin if found_bin else f"{sys.executable} -m truckersmp_launcher.main"
+
+    desktop_dest = data_root / "applications" / f"{APP_ID}.desktop"
+    desktop_dest.parent.mkdir(parents=True, exist_ok=True)
+    desktop_dest.write_text(
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Version=1.0\n"
+        f"Name={APP_NAME}\n"
+        "GenericName=TruckersMP Başlatıcı\n"
+        "Comment=Linux (native Steam + Proton) için TruckersMP başlatıcı arayüzü\n"
+        f"Exec={exec_command}\n"
+        f"Icon={APP_ID}\n"
+        "Terminal=false\n"
+        "Categories=Game;\n"
+        "Keywords=ETS2;ATS;TruckersMP;Steam;Proton;\n"
+        "StartupNotify=true\n"
+        f"StartupWMClass={APP_ID}\n",
+        encoding="utf-8",
+    )
+    return desktop_dest, icon_dest
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -25,6 +70,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Başlatıcıdan önce sistem kontrol ekranını zorunlu aç",
     )
     parser.add_argument(
+        "--install-desktop",
+        action="store_true",
+        help="pipx/kullanıcı kurulumları için uygulama menüsü (.desktop) ve ikonu kur",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -34,6 +84,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.install_desktop:
+        desktop_path, icon_path = install_user_desktop_entry()
+        print(f"Masaüstü kısayolu kuruldu: {desktop_path}")
+        print(f"İkon kuruldu: {icon_path}")
+        return 0
+
     logger, log_file = configure_logging()
     logger.info("%s v%s başlatılıyor (log: %s)", APP_NAME, __version__, log_file)
 

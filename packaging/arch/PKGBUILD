@@ -1,0 +1,38 @@
+# Maintainer: TruckersMP Launcher Contributors
+# NOT: Bu PKGBUILD Arch Linux uzerinde canli build/kurulum ile test edilmemistir.
+pkgname=truckersmp-launcher
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Linux icin truckersmp-cli tabanli PySide6 baslatici arayuzu"
+arch=('any')
+url="https://github.com/AtillaTokmak/truckersmp-launcher-linux"
+license=('MIT')
+depends=('python' 'pyside6' 'hicolor-icon-theme')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+optdepends=(
+    'pipx: truckersmp-cli kurulumu icin onerilen yontem'
+    'python-pip: izole venv icinde truckersmp-cli kurulumu icin'
+    'steam: native Steam istemcisi'
+)
+source=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "${srcdir}/${pkgname}-${pkgver}"
+    python -m build --wheel --no-isolation
+}
+
+check() {
+    cd "${srcdir}/${pkgname}-${pkgver}"
+    PYTHONPATH=src python -m unittest discover -s tests -v
+}
+
+package() {
+    cd "${srcdir}/${pkgname}-${pkgver}"
+    python -m installer --destdir="${pkgdir}" dist/*.whl
+    install -Dm644 data/truckersmp-launcher.desktop \
+        "${pkgdir}/usr/share/applications/truckersmp-launcher.desktop"
+    install -Dm644 data/icons/hicolor/scalable/apps/truckersmp-launcher.svg \
+        "${pkgdir}/usr/share/icons/hicolor/scalable/apps/truckersmp-launcher.svg"
+    install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

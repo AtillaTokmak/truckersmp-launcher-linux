@@ -1,21 +1,70 @@
-# TruckersMP Launcher (Fedora KDE)
+# TruckersMP Launcher (Linux)
 
-`truckersmp-cli` aracını backend olarak kullanan, Linux + native RPM Steam için PySide6 masaüstü başlatıcısı.
+[`truckersmp-cli`](https://github.com/truckersmp-cli/truckersmp-cli) aracını backend olarak kullanan, Linux + native Steam + Proton için PySide6 masaüstü başlatıcısı.
+
+> **Kaynak ve Lisans:** Bu uygulama `truckersmp-cli`'yi kopyalamaz veya fork'lamaz; yalnızca sistemde kurulu `truckersmp-cli` komutunu backend olarak çağırır.
+> - **TruckersMP Launcher:** MIT License ([LICENSE](LICENSE))
+> - **truckersmp-cli:** MIT License (`© 2017 lhark`, https://github.com/truckersmp-cli/truckersmp-cli)
 
 ## Özellikler
-- Steam `libraryfolders.vdf` üzerinden çoklu disk / harici Steam kütüphanesi keşfi
-- Proton sürümlerini ve `toolmanifest.vdf` (`require_tool_appid`) üzerinden eşleşen Steam Linux Runtime'ı otomatik bulma
-- İlk açılışta sistem hazırlık kontrolü (Steam, ETS2/ATS, Proton, Steam Linux Runtime, `truckersmp-cli`) ve eksik bileşenler için Türkçe yönlendirme
-- `truckersmp-cli` eksikse PyPI üzerinden tek tıkla izole kullanıcı ortamına (`pipx` veya `venv`) kurulum
-- Arayüzde canlı çıktı/hata görünümü ve `~/.local/state/truckersmp-launcher/launcher.log` dosyasına kalıcı rotasyonlu loglama
-- Fedora KDE için `.desktop` dosyası, SVG ikon ve `dnf` ile kurulup kaldırılabilen `noarch` RPM paketi
+- **Ana Ekran:** ETS2 / ATS (Çok Oyunculu & Tek Oyunculu), Proton (`Proton 10.0` varsayılan), Grafik (`dx11` varsayılan), Başlat (`start`), Kapat (`kill`), canlı log çıktısı ve Launcher / Oyun / TMP log kısayolları.
+- **Ayarlar:** ETS2 ve ATS için ayrı oyun ve prefix klasörü, oyun parametreleri, ortak mod klasörü, Proton, Steam Linux Runtime ve grafik modu — otomatik keşif, elle düzenleme ve **Varsayılana Dön**.
+- **Gelişmiş & Üçüncü Parti Programlar:** Yorumları ve bilinmeyen ayarları koruyan, yazmadan önce otomatik `.bak` yedeği alan `truckersmp-cli.conf` yöneticisi (TrucksBook, Trucky şablonları dahil), Discord Rich Presence, Wine/Flatpak Steam seçenekleri, Steam Proton için kilitli `--skip-update-proton` koruması ve pip/pipx/venv kurulumunda devre dışı `--self-update`.
+- **Güncellemeler:** Açılışta arayüzü dondurmadan arka planda kontrol (internet yoksa sessizce geçer, onay olmadan kurmaz); Oyun, TruckersMP mod dosyaları, `truckersmp-cli` ve Launcher (GitHub Releases) ayrı ayrı gösterilir. Kurulu oyun sürümü TruckersMP'nin desteklediğinden yeniyse başlatmadan önce uyarır. Steam kütüphanesindeki oyun klasöründe SteamCMD kapalıdır (yerine Steam Betalar rehberi gösterilir).
+- **İlk Açılış Kontrolü:** Steam, oyun, Proton, Steam Linux Runtime ve `truckersmp-cli` kontrolü; `truckersmp-cli` eksikse PyPI'dan izole kurulum (`pipx` veya `venv`).
+- **Kalıcı Loglama:** `~/.local/state/truckersmp-launcher/launcher.log` (rotasyonlu).
 
-## Testleri Çalıştırma
+---
+
+## Kurulum
+
+### Fedora (RPM — Önerilen, Test Edildi)
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+./packaging/build-rpm.sh
+sudo dnf install build/rpmbuild/RPMS/noarch/truckersmp-launcher-0.1.0-1.*.noarch.rpm
+```
+Kaldırmak için:
+```bash
+sudo dnf remove truckersmp-launcher
 ```
 
-## RPM Build
+### Debian 13 (Trixie) / Ubuntu 26.04+ (DEB — **test edilmedi**)
+> **Uyarı:** DEB paketi bu makinede canlı build ve kurulum ile **test edilmedi**.
+> Debian 13 (Trixie) ve Ubuntu 26.04+ depolarında PySide6 parçalı paketler halindedir: `python3-pyside6.qtcore`, `python3-pyside6.qtgui`, `python3-pyside6.qtwidgets`.
+> **Ubuntu 24.04 LTS (`noble`)** resmi depolarında `python3-pyside6.*` bulunmadığından Ubuntu 24.04 için aşağıdaki `pipx` yöntemi önerilir.
+
 ```bash
-rpmbuild -ba packaging/truckersmp-launcher.spec
+cp -r packaging/debian debian
+dpkg-buildpackage -us -uc -b
+```
+
+### Arch Linux (PKGBUILD / AUR — **test edilmedi**)
+> **Uyarı:** Arch `PKGBUILD` dosyası ([packaging/arch/PKGBUILD](packaging/arch/PKGBUILD)) Arch Linux üzerinde canlı build ve kurulum ile **test edilmedi**.
+
+```bash
+# Kaynak tar.gz oluşturduktan sonra packaging/arch/ içinde:
+makepkg -si
+```
+
+### Tüm Dağıtımlar (`pipx`)
+```bash
+pipx install .
+truckersmp-launcher --install-desktop
+```
+
+---
+
+## Test Edilmemiş Özellikler ve Paketler
+Aşağıdaki öğeler bu Fedora 45 KDE + native RPM Steam ortamında canlı çalıştırılarak **test edilmedi**:
+- **Wine modu (`-w`)** ve Windows Steam akışı
+- **Flatpak Steam (`-f`)**
+- **Debian / Ubuntu `.deb` paketi** (build ve kurulum)
+- **Arch Linux `PKGBUILD`** (build ve kurulum)
+- **SteamCMD ile ayrı klasörde gerçek oyun `update`/`downgrade` indirmesi**
+- **American Truck Simulator (`ats` / `atsmp`)** canlı başlatma (bu makinede ATS kurulu değil)
+
+## Geliştirme ve Testler
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+desktop-file-validate data/truckersmp-launcher.desktop
 ```
