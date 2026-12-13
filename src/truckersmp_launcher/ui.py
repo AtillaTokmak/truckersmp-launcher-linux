@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import APP_ID, APP_NAME, ORG_NAME, __version__
+from .advanced_ui import AdvancedTab
 from .backend import build_install_steps, build_launch_command, find_truckersmp_cli
 from .checks import CheckResult, CheckStatus, EnvironmentReport, run_environment_checks
 from .config import (
@@ -358,6 +359,9 @@ class LauncherWindow(QWidget):
 
         self._build_main_tab()
         self._build_settings_tab()
+        self.advanced_tab = AdvancedTab(self.logger, parent=self)
+        self.advanced_tab.config_changed.connect(self._on_advanced_changed)
+        self.tabs.addTab(self.advanced_tab, "Gelişmiş")
 
         self._log_bridge.message_emitted.connect(self.log_view.appendPlainText)
 
@@ -603,7 +607,14 @@ class LauncherWindow(QWidget):
                 rt_info = str(rt_path) if rt_path else f"Eksik ({rt_folder or 'bilinmiyor'})"
                 self.proton_status_lbl.setText(f"Proton kaynağı: {origin} | Runtime: {rt_info}")
             else:
+                in_steam = False
                 self.proton_status_lbl.setText("Proton bulunamadı.")
+
+            self.advanced_tab.sync_from_config(
+                self.config,
+                proton_in_steam_library=in_steam,
+                cli_path=self.report.cli_path,
+            )
         finally:
             self._syncing_ui = False
 
@@ -681,6 +692,16 @@ class LauncherWindow(QWidget):
         self.config.runtime_dir = self.runtime_dir_row.value()
         self.config.render_backend = self.settings_render_combo.currentText()
 
+        save_to_qsettings(self.settings, self.config)
+        self._sync_ui_from_config()
+
+    def _on_advanced_changed(self) -> None:
+        if self._syncing_ui:
+            return
+        libs = self.report.libraries
+        resolved_proton, _ = self.config.resolve_proton_dir(protons=self.report.protons, libraries=libs)
+        in_steam = is_path_in_steam_library(resolved_proton, libraries=libs)
+        self.advanced_tab.apply_to_config(self.config, proton_in_steam_library=in_steam)
         save_to_qsettings(self.settings, self.config)
         self._sync_ui_from_config()
 
@@ -778,19 +799,23 @@ class LauncherWindow(QWidget):
             return
 
         proton_dir, _ = self.config.resolve_proton_dir(protons=self.report.protons, libraries=libs)
-        if proton_dir is None or not (proton_dir / "proton").exists():
-            self.logger.error("Proton bulunamadı. Steam'den %s kur veya Ayarlar'dan seç.", DEFAULT_PROTON)
-            return
+        proton_in_steam = is_path_in_steam_library(proton_dir, libraries=libs)
+        runtime_dir: Path | None = None
 
-        req_appid, rt_folder, runtime_dir, _ = self.config.resolve_runtime_dir(proton_dir, libraries=libs)
-        if runtime_dir is None or not runtime_dir.is_dir():
-            detail = rt_folder or (f"appid {req_appid}" if req_appid else "bilinmeyen runtime")
-            self.logger.error(
-                "%s için Steam Linux Runtime (%s) bulunamadı. Steam > Araçlar bölümünden kur veya Ayarlar'dan seç.",
-                proton_dir.name,
-                detail,
-            )
-            return
+        if self.config.runner == "proton":
+            if proton_dir is None or not (proton_dir / "proton").exists():
+                self.logger.error("Proton bulunamadı. Steam'den %s kur veya Ayarlar'dan seç.", DEFAULT_PROTON)
+                return
+            if not self.config.flatpak_steam and not self.config.disable_steamruntime:
+                req_appid, rt_folder, runtime_dir, _ = self.config.resolve_runtime_dir(proton_dir, libraries=libs)
+                if runtime_dir is None or not runtime_dir.is_dir():
+                    detail = rt_folder or (f"appid {req_appid}" if req_appid else "bilinmeyen runtime")
+                    self.logger.error(
+                        "%s için Steam Linux Runtime (%s) bulunamadı. Steam > Araçlar bölümünden kur veya Ayarlar'dan seç.",
+                        proton_dir.name,
+                        detail,
+                    )
+                    return
 
         mod_dir, mod_is_manual = self.config.resolve_mod_dir()
         game_opts = gs.game_options.strip()
@@ -808,6 +833,26 @@ class LauncherWindow(QWidget):
             mod_dir=mod_dir if mod_is_manual else None,
             game_options=pass_opts,
             multiplayer=self.config.multiplayer,
+            runner=self.config.runner,
+            flatpak_steam=self.config.flatpak_steam,
+            native_steam_dir=self.config.native_steam_dir,
+            disable_steamruntime=self.config.disable_steamruntime,
+            disable_proton_overlay=self.config.disable_proton_overlay,
+            use_wined3d=self.config.use_wined3d,
+            activate_native_d3dcompiler_47=self.config.activate_native_d3dcompiler_47,
+            discord_rich_presence=self.config.discord_rich_presence,
+            wine_desktop=self.config.wine_desktop,
+            wine_steam_dir=self.config.wine_steam_dir,
+            check_windows_steam=self.config.check_windows_steam,
+            verbose_level=self.config.verbose_level,
+            cli_logfile=self.config.cli_logfile,
+            cli_configfile=self.config.cli_configfile,
+            steam_account=self.config.steam_account,
+            download_throttle=self.config.download_throttle,
+            proton_appid=self.config.proton_appid,
+            skip_update_proton=self.config.skip_update_proton,
+            proton_in_steam_library=proton_in_steam,
+            do_not_backup_libraryfolders_vdf=self.config.do_not_backup_libraryfolders_vdf,
         )
         self.logger.info("Çalıştırılıyor: %s", " ".join(cmd))
         proc.start(cmd[0], cmd[1:])
